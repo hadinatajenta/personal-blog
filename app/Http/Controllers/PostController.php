@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\PostActivityLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -84,14 +85,60 @@ class PostController extends Controller
         ]);
     }
 
+    public function create(): Response
+    {
+        return Inertia::render('posts/ArticlesCreate', [
+            'statusOptions' => [
+                ['label' => 'Draft', 'value' => 'draft'],
+                ['label' => 'Terjadwal', 'value' => 'scheduled'],
+                ['label' => 'Published', 'value' => 'published'],
+                ['label' => 'Archived', 'value' => 'archived'],
+            ],
+            'categories' => Category::orderBy('name')
+                ->get(['id', 'name', 'slug']),
+            'keywords' => Keyword::orderBy('name')
+                ->get(['id', 'name', 'slug']),
+            'defaults' => [
+                'status' => 'draft',
+                'meta' => [
+                    'meta_title' => null,
+                    'meta_description' => null,
+                    'canonical_url' => null,
+                    'focus_keyword' => null,
+                ],
+            ],
+        ]);
+    }
+
     public function store(StorePostRequest $request)
     {
         $validated = $request->validated();
+
+        if (array_key_exists('slug', $validated) && filled($validated['slug'])) {
+            $validated['slug'] = Str::slug($validated['slug']);
+        }
+
+        $meta = $validated['meta'] ?? null;
+
+        if (is_array($meta)) {
+            $meta = array_map(
+                fn ($value) => is_string($value) ? trim($value) : $value,
+                $meta
+            );
+
+            $meta = array_filter(
+                $meta,
+                fn ($value) => ! is_null($value) && $value !== ''
+            );
+        }
+
+        $validated['meta'] = $meta ?: null;
 
         $post = DB::transaction(function () use ($validated, $request) {
             $post = Post::create([
                 'author_id' => $request->user()->id,
                 'title' => $validated['title'],
+                'slug' => $validated['slug'] ?? null,
                 'excerpt' => $validated['excerpt'] ?? null,
                 'content' => $validated['content'] ?? null,
                 'status' => $validated['status'],
@@ -99,7 +146,7 @@ class PostController extends Controller
                 'read_time_minutes' => $validated['read_time_minutes'] ?? null,
                 'scheduled_for' => $validated['scheduled_for'] ?? null,
                 'hero_image_path' => $validated['hero_image_path'] ?? null,
-                'meta' => $validated['meta'] ?? null,
+                'meta' => $validated['meta'],
             ]);
 
             $post->categories()->sync($validated['category_ids'] ?? []);
@@ -118,6 +165,24 @@ class PostController extends Controller
     public function update(UpdatePostRequest $request, Post $post)
     {
         $validated = $request->validated();
+
+        if (array_key_exists('slug', $validated)) {
+            $validated['slug'] = filled($validated['slug'])
+                ? Str::slug($validated['slug'])
+                : null;
+        }
+
+        if (array_key_exists('meta', $validated) && is_array($validated['meta'])) {
+            $validated['meta'] = array_map(
+                fn ($value) => is_string($value) ? trim($value) : $value,
+                $validated['meta']
+            );
+
+            $validated['meta'] = array_filter(
+                $validated['meta'],
+                fn ($value) => ! is_null($value) && $value !== ''
+            ) ?: null;
+        }
 
         DB::transaction(function () use ($post, $validated) {
             $post->fill($validated);

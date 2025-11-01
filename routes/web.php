@@ -20,6 +20,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::prefix('posts')->name('posts.')->group(function () {
         Route::get('articles', [PostController::class, 'index'])->name('articles.index');
+        Route::get('articles/create', [PostController::class, 'create'])->name('articles.create');
         Route::post('articles', [PostController::class, 'store'])->name('articles.store');
         Route::put('articles/{post}', [PostController::class, 'update'])->name('articles.update');
         Route::delete('articles/{post}', [PostController::class, 'destroy'])->name('articles.destroy');

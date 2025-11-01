@@ -15,6 +15,7 @@ class StorePostRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/', 'unique:posts,slug'],
             'excerpt' => ['nullable', 'string', 'max:512'],
             'content' => ['nullable', 'string'],
             'status' => ['required', 'in:draft,scheduled,published,archived'],
@@ -25,6 +26,8 @@ class StorePostRequest extends FormRequest
             'meta' => ['nullable', 'array'],
             'meta.meta_title' => ['nullable', 'string', 'max:255'],
             'meta.meta_description' => ['nullable', 'string', 'max:255'],
+            'meta.canonical_url' => ['nullable', 'url', 'max:255'],
+            'meta.focus_keyword' => ['nullable', 'string', 'max:120'],
             'category_ids' => ['nullable', 'array'],
             'category_ids.*' => ['integer', 'exists:categories,id'],
             'keyword_ids' => ['nullable', 'array'],
