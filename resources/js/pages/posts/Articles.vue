@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
-import { MoreHorizontal, PenSquare, Pencil, Star, Trash2 } from 'lucide-vue-next';
+import { History, MoreHorizontal, PenSquare, Pencil, Star, Trash2 } from 'lucide-vue-next';
 
 interface Taxonomy {
     id: number;
@@ -51,6 +51,26 @@ interface Pagination<T> {
     links: PaginationLink[];
 }
 
+interface ActivityLogPayload {
+    [key: string]: unknown;
+}
+
+interface ActivityLog {
+    id: number;
+    action: string;
+    payload: ActivityLogPayload | null;
+    created_at: string | null;
+    post: {
+        id: number;
+        title: string;
+        slug: string;
+    } | null;
+    actor: {
+        id: number;
+        name: string;
+    } | null;
+}
+
 interface Props {
     filters: {
         status: string | null;
@@ -61,6 +81,7 @@ interface Props {
     upcoming: Array<{ id: number; title: string; scheduled_for: string | null }>;
     categories: Taxonomy[];
     keywords: Taxonomy[];
+    activity: ActivityLog[];
 }
 
 const props = defineProps<Props>();
@@ -68,7 +89,7 @@ const props = defineProps<Props>();
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: dashboard().url },
     { title: 'Post', href: postsRoutes.articles.index().url },
-    { title: 'Article' },
+    { title: 'Article' , href: '#' },
 ];
 
 const statusStyles: Record<
@@ -83,6 +104,7 @@ const statusStyles: Record<
 
 const hasArticles = computed(() => props.posts.data.length > 0);
 const paginationLinks = computed(() => props.posts.links ?? []);
+const hasActivity = computed(() => props.activity.length > 0);
 
 function formatDateTime(value: string | null): string {
     if (!value) return '-';
@@ -109,6 +131,39 @@ function publicationStatus(post: Pick<PostResource, 'published_at' | 'scheduled_
     }
 
     return 'Belum diterbitkan';
+}
+
+const activityLabels: Record<string, string> = {
+    created: 'Artikel dibuat',
+    published: 'Artikel dipublikasikan',
+    scheduled: 'Artikel dijadwalkan',
+};
+
+function payloadString(payload: ActivityLogPayload | null, key: string): string | null {
+    if (!payload) return null;
+
+    const value = payload[key];
+
+    return typeof value === 'string' ? value : null;
+}
+
+function activityDetail(log: ActivityLog): string | null {
+    if (log.action === 'created') {
+        const status = payloadString(log.payload, 'status');
+        return status ? `Status awal: ${status}` : null;
+    }
+
+    if (log.action === 'published') {
+        const publishedAt = payloadString(log.payload, 'published_at');
+        return publishedAt ? `Terbit ${formatDateTime(publishedAt)}` : null;
+    }
+
+    if (log.action === 'scheduled') {
+        const scheduledFor = payloadString(log.payload, 'scheduled_for');
+        return scheduledFor ? `Dijadwalkan ${formatDateTime(scheduledFor)}` : null;
+    }
+
+    return null;
 }
 
 function editArticle(article: PostResource) {
@@ -360,6 +415,68 @@ function deleteArticle(article: PostResource) {
                     </Link>
                 </div>
             </div>
+
+            <section class="mt-12">
+                <div class="mb-4 flex items-center gap-3">
+                    <div class="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                        <History class="size-5" />
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-semibold text-foreground">
+                            Aktivitas Terbaru
+                        </h2>
+                        <p class="text-sm text-muted-foreground">
+                            Rekam jejak perubahan artikel oleh tim.
+                        </p>
+                    </div>
+                </div>
+
+                <div
+                    v-if="hasActivity"
+                    class="overflow-hidden rounded-3xl border border-border/60 bg-white shadow-sm"
+                >
+                    <ul class="divide-y divide-border/60">
+                        <li
+                            v-for="log in props.activity"
+                            :key="log.id"
+                            class="px-6 py-4"
+                        >
+                            <div class="flex flex-col gap-1">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-3">
+                                        <Badge variant="outline" class="text-xs font-semibold uppercase tracking-widest">
+                                            {{ activityLabels[log.action] ?? log.action }}
+                                        </Badge>
+                                        <span class="text-sm font-medium text-foreground">
+                                            {{ log.post?.title ?? 'Post tidak tersedia' }}
+                                        </span>
+                                    </div>
+                                    <span class="text-xs text-muted-foreground">
+                                        {{ formatDateTime(log.created_at) }}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-muted-foreground">
+                                    Oleh {{ log.actor?.name ?? 'Sistem' }}
+                                </p>
+                                <p
+                                    v-if="activityDetail(log)"
+                                    class="text-xs text-muted-foreground/80"
+                                >
+                                    {{ activityDetail(log) }}
+                                </p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+                <div
+                    v-else
+                    class="rounded-3xl border border-dashed border-border/60 bg-white px-8 py-10 text-center shadow-sm"
+                >
+                    <p class="text-sm text-muted-foreground">
+                        Belum ada aktivitas tercatat.
+                    </p>
+                </div>
+            </section>
 
             <nav
                 v-if="paginationLinks.length > 1"

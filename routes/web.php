@@ -3,7 +3,9 @@
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\KeywordController;
+use App\Http\Controllers\LogController;
 use App\Http\Controllers\PostController;
+use App\Http\Controllers\UsersController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -40,6 +42,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             return Inertia::render('posts/Seo');
         })->name('seo');
     });
+
+   Route::get('logs', [LogController::class, 'index'])->name('logs.activity');
+   Route::get('users', [UsersController::class, 'index'])->name('users.index');
+
 });
 
 require __DIR__.'/settings.php';

@@ -70,6 +70,34 @@ class PostController extends Controller
                 'scheduled_for' => optional($post->scheduled_for)->toIso8601String(),
             ]);
 
+        $activity = PostActivityLog::query()
+            ->with([
+                'post:id,title,slug',
+                'actor:id,name',
+            ])
+            ->latest('created_at')
+            ->take(10)
+            ->get()
+            ->map(fn (PostActivityLog $log) => [
+                'id' => $log->id,
+                'action' => $log->action,
+                'payload' => $log->payload,
+                'created_at' => optional($log->created_at)->toIso8601String(),
+                'post' => $log->post
+                    ? [
+                        'id' => $log->post->id,
+                        'title' => $log->post->title,
+                        'slug' => $log->post->slug,
+                    ]
+                    : null,
+                'actor' => $log->actor
+                    ? [
+                        'id' => $log->actor->id,
+                        'name' => $log->actor->name,
+                    ]
+                    : null,
+            ]);
+
         return Inertia::render('posts/Articles', [
             'filters' => [
                 'status' => $status,
@@ -82,6 +110,7 @@ class PostController extends Controller
                 ->get(['id', 'name', 'slug']),
             'keywords' => Keyword::orderBy('name')
                 ->get(['id', 'name', 'slug']),
+            'activity' => $activity,
         ]);
     }
 

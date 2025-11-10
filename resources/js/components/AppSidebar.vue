@@ -20,6 +20,8 @@ import {
     PenSquare,
     Sparkles,
     TrendingUp,
+    History,
+    User
 } from 'lucide-vue-next';
 import AppLogo from './AppLogo.vue';
 
@@ -56,6 +58,16 @@ const mainNavItems: NavItem[] = [
             },
         ],
     },
+    {
+        title: 'Logs Activity',
+        href: '/logs',
+        icon: History,
+    },
+    {
+        title: 'Users',
+        href: '/users',
+        icon: User,
+    }
 ];
 
 </script>
